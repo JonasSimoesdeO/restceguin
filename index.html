@@ -1,0 +1,1242 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Restaurante do Ceguinho</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Biblioteca para gerar PDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
+        .nav-button.active { background-color: #1d4ed8; color: white; }
+        .modal-backdrop { background-color: rgba(0, 0, 0, 0.5); }
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+        input { text-transform: uppercase; }
+        /* Para o input number não mostrar as setas de incremento/decremento */
+        input[type='number']::-webkit-inner-spin-button, 
+        input[type='number']::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+        input[type='number'] {
+            -moz-appearance: textfield; /* Para Firefox */
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800">
+
+    <div class="container mx-auto p-4 max-w-7xl">
+        <!-- Cabeçalho -->
+        <header class="bg-white rounded-xl shadow-md p-4 mb-6">
+            <div class="flex flex-col md:flex-row justify-between items-center">
+                <div class="flex items-center gap-3 mb-4 md:mb-0">
+                    <div class="bg-blue-600 p-2 rounded-lg">
+                        <i data-lucide="utensils-crossed" class="text-white"></i>
+                    </div>
+                    <h1 class="text-2xl font-bold text-slate-700">Restaurante do Ceguinho</h1>
+                </div>
+                <!-- Navegação Principal -->
+                <nav class="flex flex-wrap justify-center gap-2">
+                    <button id="nav-new-order" class="nav-button active flex items-center gap-2 bg-blue-600 text-white font-semibold py-2 px-4 rounded-lg shadow hover:bg-blue-700">
+                        <i data-lucide="plus-circle" class="w-5 h-5"></i> Nova Comanda
+                    </button>
+                    <button id="nav-open-orders" class="nav-button flex items-center gap-2 bg-white text-slate-700 font-semibold py-2 px-4 rounded-lg shadow hover:bg-slate-200">
+                        <i data-lucide="book-open" class="w-5 h-5"></i> Comandas Abertas
+                    </button>
+                    <button id="nav-history" class="nav-button flex items-center gap-2 bg-white text-slate-700 font-semibold py-2 px-4 rounded-lg shadow hover:bg-slate-200">
+                        <i data-lucide="history" class="w-5 h-5"></i> Histórico
+                    </button>
+                    <button id="nav-settings" class="nav-button flex items-center gap-2 bg-white text-slate-700 font-semibold py-2 px-4 rounded-lg shadow hover:bg-slate-200">
+                        <i data-lucide="settings" class="w-5 h-5"></i> Configurações
+                    </button>
+                </nav>
+            </div>
+        </header>
+
+        <main id="app-content">
+            <!-- Seção: Nova Comanda -->
+            <section id="view-new-order">
+                <div id="start-order-form" class="bg-white p-6 rounded-xl shadow-md text-center">
+                    <h2 class="text-xl font-bold mb-4">Iniciar Nova Comanda</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-lg mx-auto">
+                        <input type="text" id="apartment-number" placeholder="Nº/NOME DO APARTAMENTO" class="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent uppercase" required>
+                        <input type="text" id="guest-name" placeholder="NOME DO CLIENTE" class="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent uppercase" required>
+                    </div>
+                    <button id="start-order-btn" class="mt-6 bg-green-500 text-white font-bold py-3 px-8 rounded-lg shadow-md hover:bg-green-600 transition-transform hover:scale-105">
+                        Iniciar
+                    </button>
+                </div>
+
+                <div id="order-creation-view" class="hidden grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Coluna do Cardápio -->
+                    <div class="lg:col-span-2">
+                        <div class="bg-white p-6 rounded-xl shadow-md">
+                            <h2 class="text-xl font-bold mb-4">Cardápio</h2>
+                            <div id="menu-items" class="space-y-6">
+                                <!-- Categorias e Itens do cardápio serão inseridos aqui pelo JS -->
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Coluna da Comanda Atual -->
+                    <div>
+                        <div class="bg-white p-6 rounded-xl shadow-md sticky top-4">
+                            <h2 class="text-xl font-bold mb-2">Comanda Atual</h2>
+                            <div class="text-sm text-slate-500 mb-4">
+                                <p><strong>Apto:</strong> <span id="current-order-apt"></span></p>
+                                <p><strong>Cliente:</strong> <span id="current-order-guest"></span></p>
+                                <p><strong>Abertura:</strong> <span id="current-order-time"></span></p>
+                            </div>
+                            <div id="current-order-items" class="max-h-60 overflow-y-auto pr-2 space-y-2">
+                                <!-- Itens da comanda atual serão inseridos aqui -->
+                            </div>
+                            <div class="border-t mt-4 pt-4">
+                                <div class="flex justify-between font-semibold">
+                                    <span>Subtotal</span>
+                                    <span id="current-order-subtotal">R$ 0,00</span>
+                                </div>
+                                <div class="flex justify-between font-bold text-lg mt-2 text-blue-600">
+                                    <span>Total</span>
+                                    <span id="current-order-total">R$ 0,00</span>
+                                </div>
+                            </div>
+                            <div class="mt-6 flex flex-col gap-3">
+                                <button id="save-order-btn" class="w-full bg-blue-600 text-white font-bold py-3 px-6 rounded-lg shadow-md hover:bg-blue-700">Salvar Comanda</button>
+                                <button id="cancel-order-btn" class="w-full bg-red-500 text-white font-bold py-2 px-6 rounded-lg hover:bg-red-600">Cancelar</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Seção: Comandas Abertas -->
+            <section id="view-open-orders" class="hidden">
+                 <div class="bg-white p-6 rounded-xl shadow-md">
+                    <h2 class="text-xl font-bold mb-4">Comandas em Aberto</h2>
+                    <div id="open-orders-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        <!-- Lista de comandas abertas -->
+                    </div>
+                 </div>
+            </section>
+            
+            <!-- Seção: Histórico -->
+            <section id="view-history" class="hidden">
+                <div class="bg-white p-6 rounded-xl shadow-md">
+                    <h2 class="text-xl font-bold mb-4">Histórico de Comandas Fechadas</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 mb-6 p-4 bg-slate-50 rounded-lg border items-end">
+                        <div class="lg:col-span-2">
+                            <label for="search-apt" class="block text-sm font-medium text-slate-600 mb-1">Buscar por Apartamento</label>
+                            <input type="text" id="search-apt" placeholder="NOME OU NÚMERO" class="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent uppercase">
+                        </div>
+                         <div>
+                            <label for="start-date" class="block text-sm font-medium text-slate-600 mb-1">De:</label>
+                            <input type="date" id="start-date" class="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                        </div>
+                        <div>
+                            <label for="end-date" class="block text-sm font-medium text-slate-600 mb-1">Até:</label>
+                            <input type="date" id="end-date" class="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                        </div>
+                        <div class="flex gap-2">
+                             <button id="filter-history-btn" class="w-full bg-blue-600 text-white font-semibold py-2 px-4 rounded-lg hover:bg-blue-700">Filtrar</button>
+                             <button id="show-today-btn" class="w-full bg-slate-600 text-white font-semibold py-2 px-4 rounded-lg hover:bg-slate-700">Hoje</button>
+                        </div>
+                    </div>
+                    <h3 id="history-title" class="font-bold text-lg mb-4"></h3>
+                    <div id="history-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        <!-- Lista de histórico -->
+                    </div>
+                </div>
+            </section>
+            
+            <!-- Seção: Configurações -->
+            <section id="view-settings" class="hidden">
+                 <div class="bg-white p-6 rounded-xl shadow-md">
+                    <h2 class="text-xl font-bold mb-4">Gerenciar Cardápio</h2>
+                    <!-- Formulário para Adicionar/Editar Produto -->
+                    <form id="product-form" class="bg-slate-50 p-4 rounded-lg border mb-6">
+                        <h3 id="form-title" class="text-lg font-semibold mb-3">Adicionar Novo Produto</h3>
+                        <input type="hidden" id="product-id">
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
+                            <div class="md:col-span-2">
+                                <label for="product-name" class="block text-sm font-medium text-slate-600 mb-1">Nome do Produto</label>
+                                <input type="text" id="product-name" placeholder="Ex: MOQUECA DE CAMARÃO" class="w-full p-2 border border-slate-300 rounded-lg uppercase">
+                            </div>
+                            <div>
+                                <label for="product-price" class="block text-sm font-medium text-slate-600 mb-1">Preço (R$)</label>
+                                <input type="number" id="product-price" placeholder="Ex: 25.50" step="0.01" class="w-full p-2 border border-slate-300 rounded-lg">
+                            </div>
+                            <div>
+                                <label for="product-category" class="block text-sm font-medium text-slate-600 mb-1">Categoria</label>
+                                <input type="text" id="product-category" placeholder="Ex: PETISCO" class="w-full p-2 border border-slate-300 rounded-lg uppercase">
+                            </div>
+                        </div>
+                        <div class="mt-4 flex justify-end items-center gap-4">
+                            <button type="button" id="cancel-edit-btn" class="hidden text-sm text-red-600 hover:underline">Cancelar Edição</button>
+                            <button type="submit" id="save-product-btn" class="bg-green-500 text-white font-bold py-2 px-6 rounded-lg hover:bg-green-600">Adicionar Produto</button>
+                        </div>
+                    </form>
+                    
+                    <!-- Lista de Produtos -->
+                    <h3 class="font-bold text-lg mb-4">Produtos Atuais</h3>
+                    <div id="menu-settings-list" class="space-y-4">
+                        <!-- Lista de produtos para gerenciar -->
+                    </div>
+                 </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Modal para Nota/Detalhes -->
+    <div id="modal-container" class="fixed inset-0 z-50 hidden items-center justify-center modal-backdrop">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-md m-4 transform transition-all scale-95 opacity-0" id="modal-content">
+            <!-- Conteúdo do modal será inserido aqui -->
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+
+            // ELEMENTOS DO DOM
+            const navButtons = {
+                newOrder: document.getElementById('nav-new-order'),
+                openOrders: document.getElementById('nav-open-orders'),
+                history: document.getElementById('nav-history'),
+                settings: document.getElementById('nav-settings'),
+            };
+            const views = {
+                newOrder: document.getElementById('view-new-order'),
+                openOrders: document.getElementById('view-open-orders'),
+                history: document.getElementById('view-history'),
+                settings: document.getElementById('view-settings'),
+            };
+            const startOrderForm = document.getElementById('start-order-form');
+            const orderCreationView = document.getElementById('order-creation-view');
+            const startOrderBtn = document.getElementById('start-order-btn');
+            const apartmentInput = document.getElementById('apartment-number');
+            const guestNameInput = document.getElementById('guest-name');
+            const menuItemsContainer = document.getElementById('menu-items');
+            const currentOrderItemsContainer = document.getElementById('current-order-items');
+            const saveOrderBtn = document.getElementById('save-order-btn');
+            const cancelOrderBtn = document.getElementById('cancel-order-btn');
+            const openOrdersList = document.getElementById('open-orders-list');
+            const historyList = document.getElementById('history-list');
+            const searchAptInput = document.getElementById('search-apt');
+            const startDateInput = document.getElementById('start-date');
+            const endDateInput = document.getElementById('end-date');
+            const filterHistoryBtn = document.getElementById('filter-history-btn');
+            const showTodayBtn = document.getElementById('show-today-btn');
+            const historyTitle = document.getElementById('history-title');
+            const modalContainer = document.getElementById('modal-container');
+            const modalContent = document.getElementById('modal-content');
+            
+            const productForm = document.getElementById('product-form');
+            const formTitle = document.getElementById('form-title');
+            const productIdInput = document.getElementById('product-id');
+            const productNameInput = document.getElementById('product-name');
+            const productPriceInput = document.getElementById('product-price');
+            const productCategoryInput = document.getElementById('product-category');
+            const saveProductBtn = document.getElementById('save-product-btn');
+            const cancelEditBtn = document.getElementById('cancel-edit-btn');
+            const menuSettingsList = document.getElementById('menu-settings-list');
+
+            // --- DADOS ---
+            const defaultMenu = [
+                {
+                    category: "Moqueca ou Ensopado",
+                    items: [
+                        { id: 1, name: 'Camarão (2p)', price: 118.00 }, { id: 2, name: 'Camarão (1p)', price: 75.00 },
+                        { id: 3, name: 'Camarão c/ polvo (2p)', price: 138.00 }, { id: 4, name: 'Camarão c/ polvo (1p)', price: 88.00 },
+                        { id: 5, name: 'Polvo (2p)', price: 174.90 }, { id: 6, name: 'Polvo (1p)', price: 101.00 },
+                        { id: 7, name: 'Polvo c/ camarão (2p)', price: 162.90 }, { id: 8, name: 'Peixe c/ polvo e camarão (2p)', price: 242.90 },
+                        { id: 9, name: 'Pescada amarela (2p)', price: 115.00 }, { id: 10, name: 'Pescada amarela (1p)', price: 73.00 },
+                        { id: 11, name: 'Cavala (2p)', price: 99.00 }, { id: 12, name: 'Cavala (1p)', price: 67.00 },
+                        { id: 13, name: 'Siri (2p)', price: 105.00 }, { id: 14, name: 'Siri (1p)', price: 70.00 },
+                        { id: 15, name: 'Aratu (2p)', price: 104.00 }, { id: 16, name: 'Aratu (1p)', price: 69.00 },
+                        { id: 17, name: 'Filé de pescada amarela (2p)', price: 142.00 }, { id: 18, name: 'Filé de pescada amarela (1p)', price: 90.00 },
+                    ]
+                },
+                {
+                    category: "Pratos Executivos",
+                    items: [
+                        { id: 19, name: 'Filé de frango', price: 35.00 }, { id: 20, name: 'Carne de sol', price: 42.00 },
+                        { id: 21, name: 'Filé de peixe', price: 42.00 }, { id: 22, name: 'Filé mignon à parmegiana', price: 49.00 },
+                        { id: 23, name: 'Filé de carne à parmegiana', price: 45.00 }, { id: 24, name: 'Macarrão à bolonhesa', price: 38.00 },
+                        { id: 25, name: 'Lasanha', price: 42.00 },
+                    ]
+                },
+                {
+                    category: "Peixe Frito",
+                    items: [
+                        { id: 100, name: 'Vermelho', price: 0, special: 'combinar' },
+                        { id: 26, name: 'Cavala (2p)', price: 99.00 }, { id: 27, name: 'Cavala (1p)', price: 67.00 },
+                        { id: 28, name: 'Pescada amarela (2p)', price: 115.00 }, { id: 29, name: 'Pescada amarela (1p)', price: 73.00 },
+                        { id: 30, name: 'Filé de pescada amarela (2p)', price: 140.00 }, { id: 31, name: 'Filé de pescada amarela (1p)', price: 90.00 },
+                    ]
+                },
+                {
+                    category: "Porção Extra",
+                    items: [
+                        { id: 32, name: 'Pirão', price: 12.00 }, { id: 33, name: 'Feijão', price: 10.00 },
+                        { id: 34, name: 'Arroz', price: 10.00 }, { id: 35, name: 'Farofa', price: 10.00 },
+                        { id: 36, name: 'Purê', price: 15.00 }, { id: 37, name: 'Batata frita', price: 25.00 },
+                        { id: 38, name: 'Aipim frito', price: 23.00 }, { id: 39, name: 'Banana frita', price: 18.00 },
+                        { id: 40, name: 'Macarrão', price: 25.00 }, { id: 41, name: 'Salada de legumes', price: 38.00 },
+                        { id: 42, name: 'Feijão fradinho', price: 15.00 },
+                    ]
+                },
+                {
+                    category: "Petisco",
+                    items: [
+                        { id: 43, name: 'Caldo de sururu', price: 22.00 }, { id: 44, name: 'Caldo de feijão', price: 12.00 },
+                        { id: 45, name: 'Bolinho de peixe', price: 27.00 }, { id: 46, name: 'Aipim frito', price: 23.00 },
+                        { id: 47, name: 'Camarão alho e óleo', price: 65.00 }, { id: 48, name: 'Batata frita', price: 25.00 },
+                        { id: 49, name: 'Filé aperitivo', price: 62.00 }, { id: 50, name: 'Isca de peixe', price: 75.90 },
+                        { id: 51, name: 'Carne do sol', price: 58.00 }, { id: 52, name: 'Posta de peixe', price: 75.00 },
+                        { id: 53, name: 'Polvo a vinagrete', price: 80.00 }, { id: 54, name: 'Hambúrguer', price: 12.00 },
+                        { id: 55, name: 'X-burguer', price: 14.00 }, { id: 56, name: 'Pastel de queijo (2 und)', price: 16.00 },
+                        { id: 57, name: 'Pastel de frango (2 und)', price: 16.00 }, { id: 58, name: 'Pastel de Carne (2 und)', price: 16.00 },
+                        { id: 59, name: 'Pastel misto (2 und)', price: 16.00 }, { id: 60, name: 'Pastel de camarão (2 und)', price: 18.00 },
+                        { id: 61, name: 'Pastel de caranguejo (2 und)', price: 18.00 },
+                    ]
+                },
+                {
+                    category: "Bebida",
+                    items: [
+                        { id: 62, name: 'Heineken 600', price: 20.00 }, { id: 63, name: 'Heineken Long Neck', price: 12.00 },
+                        { id: 64, name: 'Original 600', price: 15.00 },
+                        { id: 65, name: 'Refrigerante Lata', price: 7.00 }, { id: 66, name: 'Suco', price: 22.00 },
+                        { id: 67, name: 'Copo de Suco', price: 11.00 },
+                    ]
+                },
+                {
+                    category: "Sobremesa",
+                    items: [
+                        { id: 68, name: 'Cocada do ceguinho', price: 8.00 }, { id: 69, name: 'Picolé', price: 7.00 },
+                        { id: 70, name: 'Sorvete', price: 13.00 },
+                    ]
+                }
+            ];
+
+            let menuData = JSON.parse(localStorage.getItem('restaurantMenu')) || defaultMenu;
+            let allOrders = JSON.parse(localStorage.getItem('resortOrders')) || [];
+            let currentOrder = null;
+            let isEditing = false; 
+
+            // FUNÇÕES UTILITÁRIAS
+            const formatCurrency = (value) => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+            const formatDateTime = (isoString) => {
+                const date = new Date(isoString);
+                return date.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+            };
+            const getTodayDateString = () => {
+                const today = new Date();
+                const year = today.getFullYear();
+                const month = String(today.getMonth() + 1).padStart(2, '0');
+                const day = String(today.getDate()).padStart(2, '0');
+                return `${year}-${month}-${day}`;
+            };
+
+            // FUNÇÕES DE RENDERIZAÇÃO
+            const renderMenu = () => {
+                menuItemsContainer.innerHTML = menuData.map(category => `
+                    <div>
+                        <h3 class="text-lg font-semibold mb-3 pb-2 border-b">${category.category}</h3>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                            ${category.items.map(item => `
+                                <div class="border rounded-lg p-3 flex flex-col justify-between shadow-sm hover:shadow-md transition-shadow">
+                                    <div>
+                                        <p class="font-semibold">${item.name}</p>
+                                        <p class="text-sm text-slate-500">${item.special === 'combinar' ? 'Preço a combinar' : formatCurrency(item.price)}</p>
+                                    </div>
+                                    <button class="add-item-btn mt-2 w-full bg-blue-100 text-blue-800 font-semibold py-1 px-3 rounded-md hover:bg-blue-200" data-id="${item.id}">
+                                        Adicionar
+                                    </button>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `).join('');
+            };
+            
+            const findMenuItem = (itemId) => {
+                for (const category of menuData) {
+                    const item = category.items.find(i => i.id === parseInt(itemId));
+                    if (item) return item;
+                }
+                return null;
+            };
+
+            const renderCurrentOrder = () => {
+                if (!currentOrder) return;
+                
+                document.getElementById('current-order-apt').textContent = currentOrder.apartment;
+                document.getElementById('current-order-guest').textContent = currentOrder.guestName;
+                document.getElementById('current-order-time').textContent = formatDateTime(currentOrder.openTime);
+
+                if (currentOrder.items.length === 0) {
+                    currentOrderItemsContainer.innerHTML = `<p class="text-slate-400 text-center py-4">Nenhum item adicionado.</p>`;
+                } else {
+                    currentOrderItemsContainer.innerHTML = currentOrder.items.map((item, index) => `
+                        <div class="flex justify-between items-center text-sm">
+                            <div>
+                                <p class="font-medium">${item.name} (x${item.quantity})</p>
+                                <p class="text-slate-500">
+                                    ${item.priceToCombine 
+                                        ? `<span class="text-red-600 font-semibold">Preço a combinar</span> <button class="edit-price-btn text-blue-500 hover:underline" data-index="${index}">(editar)</button>` 
+                                        : formatCurrency(item.price * item.quantity)}
+                                </p>
+                            </div>
+                            <button class="remove-item-btn text-red-500 hover:text-red-700" data-index="${index}">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    `).join('');
+                    lucide.createIcons();
+                }
+
+                const subtotal = currentOrder.items.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+                document.getElementById('current-order-subtotal').textContent = formatCurrency(subtotal);
+                document.getElementById('current-order-total').textContent = formatCurrency(subtotal);
+            };
+
+            const renderOrders = (container, orders, type) => {
+                if (orders.length === 0) {
+                    let message = "Nenhuma comanda em aberto no momento.";
+                    if (type === 'history') message = "Nenhum registro encontrado para os filtros selecionados.";
+                    container.innerHTML = `<p class="text-slate-500 md:col-span-2 lg:col-span-3 text-center py-8">${message}</p>`;
+                    return;
+                }
+
+                container.innerHTML = orders.map(order => `
+                    <div class="border rounded-xl p-4 shadow-sm bg-white flex flex-col justify-between">
+                        <div>
+                            <div class="flex justify-between items-start mb-2">
+                                <span class="font-bold text-lg">Apto: ${order.apartment}</span>
+                                ${order.status === 'open' 
+                                    ? `<span class="text-xs font-semibold bg-green-100 text-green-800 px-2 py-1 rounded-full">Aberta</span>`
+                                    : `<span class="text-xs font-semibold bg-slate-100 text-slate-800 px-2 py-1 rounded-full">Fechada</span>`
+                                }
+                            </div>
+                            <p class="text-slate-600">${order.guestName}</p>
+                            <p class="text-sm text-slate-500">Abertura: ${formatDateTime(order.openTime)}</p>
+                            ${order.status === 'closed' ? `<p class="text-sm text-slate-500">Fechamento: ${formatDateTime(order.closeTime)}</p>` : ''}
+                            <p class="font-bold text-xl mt-3">${formatCurrency(order.total)}</p>
+                        </div>
+                        <div class="mt-4 flex flex-col gap-2">
+                            ${order.status === 'open' ? `
+                                <div class="grid grid-cols-2 gap-2">
+                                    <button class="add-product-btn w-full bg-yellow-400 text-yellow-900 font-semibold py-2 px-4 rounded-lg hover:bg-yellow-500" data-id="${order.id}">Adicionar</button>
+                                    <button class="generate-bill-btn w-full bg-blue-600 text-white font-semibold py-2 px-4 rounded-lg hover:bg-blue-700" data-id="${order.id}">Fechar Conta</button>
+                                </div>
+                            ` : `
+                                <div class="grid grid-cols-2 gap-2">
+                                    <button class="view-details-btn w-full bg-slate-500 text-white font-semibold py-2 px-4 rounded-lg hover:bg-slate-600" data-id="${order.id}">Ver Nota</button>
+                                    <button class="reopen-order-btn w-full bg-orange-500 text-white font-semibold py-2 px-4 rounded-lg hover:bg-orange-600" data-id="${order.id}">Reabrir</button>
+                                </div>
+                            `}
+                        </div>
+                    </div>
+                `).join('');
+            };
+            
+            const renderAllViews = () => {
+                const openOrders = allOrders.filter(o => o.status === 'open').sort((a,b) => new Date(b.openTime) - new Date(a.openTime));
+                renderOrders(openOrdersList, openOrders, 'open');
+                
+                filterAndRenderHistory();
+            };
+
+            const filterAndRenderHistory = () => {
+                const searchTerm = searchAptInput.value.toUpperCase();
+                const startDate = startDateInput.value;
+                const endDate = endDateInput.value;
+
+                let filteredOrders = allOrders.filter(o => o.status === 'closed');
+                let title = 'Mostrando Todas as Comandas Fechadas';
+
+                if (startDate || endDate) {
+                    const start = startDate ? new Date(startDate + 'T00:00:00') : new Date('1970-01-01');
+                    const end = endDate ? new Date(endDate + 'T23:59:59') : new Date();
+                    
+                    filteredOrders = filteredOrders.filter(o => {
+                        const orderDate = new Date(o.openTime);
+                        return orderDate >= start && orderDate <= end;
+                    });
+                    
+                    if (startDate && endDate) {
+                        title = `Pedidos de ${start.toLocaleDateString('pt-BR')} a ${end.toLocaleDateString('pt-BR')}`;
+                    } else if (startDate) {
+                        title = `Pedidos a partir de ${start.toLocaleDateString('pt-BR')}`;
+                    } else {
+                        title = `Pedidos até ${end.toLocaleDateString('pt-BR')}`;
+                    }
+                }
+
+                if (searchTerm) {
+                    filteredOrders = filteredOrders.filter(o => o.apartment.toUpperCase().includes(searchTerm));
+                    title += ` | Apto: "${searchTerm}"`;
+                }
+                
+                historyTitle.textContent = title;
+                renderOrders(historyList, filteredOrders.sort((a,b) => new Date(b.openTime) - new Date(a.openTime)), 'history');
+            };
+
+            // FUNÇÕES DE LÓGICA
+            const switchView = (viewName) => {
+                Object.values(views).forEach(view => view.classList.add('hidden'));
+                views[viewName].classList.remove('hidden');
+
+                Object.values(navButtons).forEach(btn => btn.classList.remove('active', 'bg-blue-600', 'text-white'));
+                Object.values(navButtons).forEach(btn => btn.classList.add('bg-white', 'text-slate-700'));
+                
+                navButtons[viewName].classList.add('active', 'bg-blue-600', 'text-white');
+                navButtons[viewName].classList.remove('bg-white', 'text-slate-700');
+            };
+
+            const saveToLocalStorage = () => {
+                localStorage.setItem('resortOrders', JSON.stringify(allOrders));
+            };
+            
+            const saveMenuToLocalStorage = () => {
+                localStorage.setItem('restaurantMenu', JSON.stringify(menuData));
+            };
+
+            const handleStartOrder = () => {
+                const apt = apartmentInput.value.toUpperCase();
+                const name = guestNameInput.value.toUpperCase();
+                if (!apt || !name) {
+                    showInfoModal("Atenção", "Por favor, preencha o nome/número do apartamento e o nome do cliente.", [{text: 'OK', class: 'bg-blue-600'}]);
+                    return;
+                }
+                isEditing = false;
+                currentOrder = {
+                    id: `order_${new Date().getTime()}`,
+                    apartment: apt,
+                    guestName: name,
+                    openTime: new Date().toISOString(),
+                    closeTime: null,
+                    items: [],
+                    total: 0,
+                    status: 'draft'
+                };
+                startOrderForm.classList.add('hidden');
+                orderCreationView.classList.remove('hidden');
+                renderCurrentOrder();
+            };
+            
+            const addItemToCurrentOrder = (item, price = null, priceToCombine = false) => {
+                const uniqueId = `${item.id}-${price}`;
+                const existingItem = currentOrder.items.find(i => i.uniqueId === uniqueId && i.priceToCombine === priceToCombine);
+
+                if (existingItem) {
+                    existingItem.quantity++;
+                } else {
+                    currentOrder.items.push({ 
+                        ...item, 
+                        price: price ?? item.price,
+                        priceToCombine: priceToCombine,
+                        quantity: 1,
+                        uniqueId: uniqueId
+                    });
+                }
+                renderCurrentOrder();
+            };
+
+            const handleAddItem = (itemId) => {
+                if (!currentOrder) return;
+                const menuItem = findMenuItem(itemId);
+                if (menuItem.special === 'combinar') {
+                    showPriceInputModal(menuItem);
+                } else {
+                    addItemToCurrentOrder(menuItem);
+                }
+            };
+            
+            const showPriceInputModal = (item, itemIndex = -1) => {
+                const currentItem = itemIndex > -1 ? currentOrder.items[itemIndex] : null;
+                modalContent.innerHTML = `
+                    <div class="p-6">
+                        <div class="flex justify-between items-center pb-3 border-b">
+                            <h3 class="text-xl font-bold">Definir Preço para ${item.name}</h3>
+                            <button id="close-modal-btn" class="p-1 leading-none rounded-full hover:bg-slate-200"><i data-lucide="x" class="w-5 h-5 text-slate-600"></i></button>
+                        </div>
+                        <div class="my-4">
+                            <label for="item-price-input" class="block text-sm font-medium text-slate-700">Preço (R$)</label>
+                            <input type="number" id="item-price-input" placeholder="Ex: 150.00" class="mt-1 w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" value="${currentItem && !currentItem.priceToCombine ? currentItem.price : ''}">
+                        </div>
+                        <div class="mt-6 flex flex-col gap-2">
+                            <button id="confirm-price-btn" class="w-full bg-green-500 text-white font-bold py-2 px-4 rounded-lg hover:bg-green-600">Confirmar Preço</button>
+                            ${itemIndex === -1 ? `<button id="add-to-combine-btn" class="w-full bg-slate-500 text-white font-semibold py-2 px-4 rounded-lg hover:bg-slate-600">Adicionar sem Preço</button>` : ''}
+                        </div>
+                    </div>
+                `;
+                lucide.createIcons();
+                modalContainer.classList.remove('hidden');
+                modalContainer.classList.add('flex');
+                setTimeout(() => {
+                    modalContent.classList.remove('scale-95', 'opacity-0');
+                }, 10);
+
+                document.getElementById('close-modal-btn').onclick = hideModal;
+                document.getElementById('confirm-price-btn').onclick = () => {
+                    const priceInput = document.getElementById('item-price-input');
+                    const price = parseFloat(priceInput.value);
+                    if (!isNaN(price) && price > 0) {
+                        if(itemIndex > -1) {
+                            currentOrder.items[itemIndex].price = price;
+                            currentOrder.items[itemIndex].priceToCombine = false;
+                            renderCurrentOrder();
+                        } else {
+                            addItemToCurrentOrder(item, price, false);
+                        }
+                        hideModal();
+                    } else {
+                        showInfoModal('Erro', 'Por favor, insira um preço válido.', [{text: 'OK', class: 'bg-red-600'}]);
+                    }
+                };
+                const addToCombineBtn = document.getElementById('add-to-combine-btn');
+                if (addToCombineBtn) {
+                    addToCombineBtn.onclick = () => {
+                        addItemToCurrentOrder(item, 0, true);
+                        hideModal();
+                    };
+                }
+            };
+
+            const handleRemoveItem = (itemIndex) => {
+                if (!currentOrder) return;
+                const index = parseInt(itemIndex);
+                if (index > -1 && index < currentOrder.items.length) {
+                    if (currentOrder.items[index].quantity > 1) {
+                        currentOrder.items[index].quantity--;
+                    } else {
+                        currentOrder.items.splice(index, 1);
+                    }
+                }
+                renderCurrentOrder();
+            };
+
+            const handleSaveOrder = () => {
+                if (!currentOrder) return;
+                if (currentOrder.items.length === 0) {
+                    showInfoModal("Atenção", "Adicione pelo menos um item à comanda antes de salvar.", [{text: 'OK', class: 'bg-blue-600'}]);
+                    return;
+                }
+                
+                const existingOrderIndex = allOrders.findIndex(o => o.id === currentOrder.id);
+                
+                currentOrder.total = currentOrder.items.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+
+                if (existingOrderIndex > -1) {
+                    currentOrder.status = 'open';
+                    allOrders[existingOrderIndex] = currentOrder;
+                } else {
+                    currentOrder.status = 'open';
+                    allOrders.push(currentOrder);
+                }
+                
+                saveToLocalStorage();
+                resetNewOrderView();
+                renderAllViews();
+                switchView('openOrders');
+            };
+            
+            const handleEditOrder = (orderId) => {
+                const orderToEdit = allOrders.find(o => o.id === orderId);
+                if (orderToEdit) {
+                    isEditing = true;
+                    currentOrder = JSON.parse(JSON.stringify(orderToEdit)); 
+                    switchView('newOrder');
+                    startOrderForm.classList.add('hidden');
+                    orderCreationView.classList.remove('hidden');
+                    renderCurrentOrder();
+                }
+            };
+
+            const resetNewOrderView = () => {
+                currentOrder = null;
+                isEditing = false;
+                apartmentInput.value = '';
+                guestNameInput.value = '';
+                orderCreationView.classList.add('hidden');
+                startOrderForm.classList.remove('hidden');
+            };
+
+            const handleCancelOrder = () => {
+                if (isEditing) {
+                    resetNewOrderView();
+                    switchView('openOrders');
+                } else {
+                     showInfoModal(
+                        "Cancelar Comanda", 
+                        "Tem certeza que deseja cancelar esta comanda? Os itens adicionados serão perdidos.",
+                        [
+                            {text: 'Não', class: 'bg-slate-500', action: hideModal},
+                            {text: 'Sim, Cancelar', class: 'bg-red-600', action: () => {
+                                resetNewOrderView();
+                                hideModal();
+                            }}
+                        ]
+                    );
+                }
+            };
+            
+            const showModalWithOrder = (orderId, isBill) => {
+                const order = allOrders.find(o => o.id === orderId);
+                if (!order) return;
+
+                const subtotal = order.items.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+                const serviceFee = order.status === 'closed' ? order.total - subtotal : subtotal * 0.10;
+                const finalTotal = order.status === 'closed' ? order.total : subtotal + serviceFee;
+                const hasPriceToCombine = order.items.some(item => item.priceToCombine);
+
+                let buttonsHtml = '';
+                if (isBill) {
+                    buttonsHtml = `
+                        <div class="mt-6 flex flex-col gap-2">
+                            <button class="close-order-btn w-full bg-green-500 text-white font-bold py-2 px-4 rounded-lg hover:bg-green-600" data-id="${order.id}" ${hasPriceToCombine ? 'disabled title="Defina todos os preços antes de fechar"' : ''}>Confirmar Pagamento e Fechar</button>
+                            <button class="print-bill-btn w-full bg-slate-500 text-white font-semibold py-2 px-4 rounded-lg hover:bg-slate-600" data-id="${order.id}">Imprimir Nota</button>
+                        </div>
+                        ${hasPriceToCombine ? '<p class="text-red-600 text-sm text-center mt-2">Defina os preços a combinar antes de fechar.</p>' : ''}
+                    `;
+                } else if (order.status === 'closed') {
+                    buttonsHtml = `
+                        <div class="mt-6 flex flex-col sm:flex-row gap-2">
+                            <button class="print-bill-btn w-full bg-slate-500 text-white font-semibold py-2 px-4 rounded-lg hover:bg-slate-600" data-id="${order.id}">Imprimir Novamente</button>
+                            <button class="download-bill-btn w-full bg-blue-600 text-white font-semibold py-2 px-4 rounded-lg hover:bg-blue-700" data-id="${order.id}">Baixar Novamente</button>
+                        </div>
+                    `;
+                }
+
+                modalContent.innerHTML = `
+                    <div class="p-6">
+                        <div class="flex justify-between items-center pb-3 border-b">
+                            <h3 class="text-xl font-bold">${isBill ? 'Nota de Consumo' : 'Detalhes do Pedido'}</h3>
+                            <button id="close-modal-btn" class="p-1 leading-none rounded-full hover:bg-slate-200"><i data-lucide="x" class="w-5 h-5 text-slate-600"></i></button>
+                        </div>
+                        <div class="my-4 text-sm">
+                            <p><strong>Apartamento:</strong> ${order.apartment}</p>
+                            <p><strong>Cliente:</strong> ${order.guestName}</p>
+                            <p><strong>Abertura:</strong> ${formatDateTime(order.openTime)}</p>
+                            ${order.status === 'closed' ? `<p><strong>Fechamento:</strong> ${formatDateTime(order.closeTime)}</p>` : ''}
+                        </div>
+                        <div class="border-t border-b py-2 my-2 max-h-48 overflow-y-auto">
+                            ${order.items.map(item => `
+                                <div class="flex justify-between py-1 text-sm">
+                                    <span>${item.quantity}x ${item.name}</span>
+                                    <span>${item.priceToCombine ? '<span class="text-red-500">A Combinar</span>' : formatCurrency(item.price * item.quantity)}</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                        <div class="space-y-2 mt-4">
+                            <div class="flex justify-between"><span>Subtotal</span><span>${formatCurrency(subtotal)}</span></div>
+                            <div class="flex justify-between"><span>Taxa de Serviço (10%)</span><span>${formatCurrency(serviceFee)}</span></div>
+                            <div class="flex justify-between font-bold text-lg border-t pt-2 mt-2"><span>TOTAL</span><span>${formatCurrency(finalTotal)}</span></div>
+                        </div>
+                        ${buttonsHtml}
+                    </div>
+                `;
+                lucide.createIcons();
+
+                modalContainer.classList.remove('hidden');
+                modalContainer.classList.add('flex');
+                setTimeout(() => {
+                    modalContent.classList.remove('scale-95', 'opacity-0');
+                }, 10);
+
+                document.getElementById('close-modal-btn').onclick = hideModal;
+                
+                const printBtn = modalContent.querySelector('.print-bill-btn');
+                if (printBtn) {
+                    printBtn.onclick = () => printOrder(order.id);
+                }
+                const downloadBtn = modalContent.querySelector('.download-bill-btn');
+                if (downloadBtn) {
+                    downloadBtn.onclick = () => downloadOrderAsPDF(order.id);
+                }
+                
+                if (isBill) {
+                    const closeBtn = modalContent.querySelector('.close-order-btn');
+                    if(closeBtn) {
+                        closeBtn.onclick = () => handleCloseOrder(order.id);
+                    }
+                }
+            };
+
+            const showInfoModal = (title, message, buttons) => {
+                let buttonsHtml = buttons.map((btn, index) => 
+                    `<button id="modal-btn-${index}" class="w-full sm:w-auto ${btn.class} text-white font-semibold py-2 px-4 rounded-lg">${btn.text}</button>`
+                ).join('');
+
+                modalContent.innerHTML = `
+                    <div class="p-6">
+                        <div class="flex justify-between items-center pb-3 border-b">
+                            <h3 class="text-xl font-bold">${title}</h3>
+                            <button id="close-modal-btn" class="p-1 leading-none rounded-full hover:bg-slate-200"><i data-lucide="x" class="w-5 h-5 text-slate-600"></i></button>
+                        </div>
+                        <p class="my-4">${message}</p>
+                        <div class="mt-6 flex justify-end gap-2">
+                            ${buttonsHtml}
+                        </div>
+                    </div>
+                `;
+                lucide.createIcons();
+                modalContainer.classList.remove('hidden');
+                modalContainer.classList.add('flex');
+                setTimeout(() => {
+                    modalContent.classList.remove('scale-95', 'opacity-0');
+                }, 10);
+
+                document.getElementById('close-modal-btn').onclick = hideModal;
+                buttons.forEach((btn, index) => {
+                    const btnElement = document.getElementById(`modal-btn-${index}`);
+                    if (btn.action) {
+                        btnElement.onclick = btn.action;
+                    } else {
+                        btnElement.onclick = hideModal;
+                    }
+                });
+            };
+            
+            const hideModal = () => {
+                modalContent.classList.add('scale-95', 'opacity-0');
+                setTimeout(() => {
+                    modalContainer.classList.add('hidden');
+                    modalContainer.classList.remove('flex');
+                }, 200);
+            };
+            
+            const handleCloseOrder = (orderId) => {
+                const orderIndex = allOrders.findIndex(o => o.id === orderId);
+                if (orderIndex > -1) {
+                    const order = allOrders[orderIndex];
+                    if (order.items.some(item => item.priceToCombine)) {
+                        showInfoModal('Atenção', 'Não é possível fechar uma comanda com itens de preço a combinar. Por favor, edite o preço primeiro.', [{text: 'OK', class: 'bg-blue-600'}]);
+                        return;
+                    }
+                    order.status = 'closed';
+                    order.closeTime = new Date().toISOString();
+                    const subtotal = order.items.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+                    order.total = subtotal * 1.10; // Adiciona 10% de serviço
+                    saveToLocalStorage();
+                    renderAllViews();
+                    hideModal();
+                }
+            };
+
+            const confirmReopenOrder = (orderId) => {
+                const order = allOrders.find(o => o.id === orderId);
+                if (!order) return;
+
+                showInfoModal(
+                    "Reabrir Comanda",
+                    `Tem certeza que deseja reabrir a comanda para o Apto: ${order.apartment} (${order.guestName})?`,
+                    [
+                        { text: 'Não', class: 'bg-slate-500', action: hideModal },
+                        { 
+                            text: 'Sim, Reabrir', 
+                            class: 'bg-orange-600', 
+                            action: () => {
+                                const orderIndex = allOrders.findIndex(o => o.id === orderId);
+                                if (orderIndex > -1) {
+                                    allOrders[orderIndex].status = 'open';
+                                    allOrders[orderIndex].closeTime = null;
+                                    allOrders[orderIndex].total = allOrders[orderIndex].items.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+                                    saveToLocalStorage();
+                                    renderAllViews();
+                                    hideModal();
+                                    switchView('openOrders');
+                                }
+                            }
+                        }
+                    ]
+                );
+            };
+            
+            const getOrderContentForPrint = (order) => {
+                const subtotal = order.items.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+                const serviceFee = order.status === 'closed' ? order.total - subtotal : subtotal * 0.10;
+                const finalTotal = order.status === 'closed' ? order.total : subtotal + serviceFee;
+
+                let itemsHtml = '';
+                order.items.forEach(item => {
+                    itemsHtml += `
+                        <tr>
+                            <td style="padding: 2px 0; text-align: left; vertical-align: top;">${item.quantity}x ${item.name}</td>
+                            <td style="padding: 2px 0; text-align: right; vertical-align: top;">${formatCurrency(item.price * item.quantity)}</td>
+                        </tr>
+                    `;
+                });
+
+                return `
+                    <div style="font-family: monospace; width: 58mm; padding: 3mm; box-sizing: border-box; font-size: 10pt;">
+                        <h2 style="text-align: center; margin: 0 0 5px;">Restaurante do Ceguinho</h2>
+                        <p style="text-align: center; margin: 0; font-size: 8pt;">Comanda de Consumo</p>
+                        <hr style="border: none; border-top: 1px dashed #000; margin: 5px 0;">
+                        <p style="margin: 2px 0;">Apto: ${order.apartment}</p>
+                        <p style="margin: 2px 0;">Cliente: ${order.guestName}</p>
+                        <p style="margin: 2px 0;">Abertura: ${formatDateTime(order.openTime)}</p>
+                        ${order.status === 'closed' ? `<p style="margin: 2px 0;">Fechamento: ${formatDateTime(order.closeTime)}</p>` : ''}
+                        <hr style="border: none; border-top: 1px dashed #000; margin: 5px 0;">
+                        <table style="width: 100%; border-collapse: collapse; font-size: 9pt;">
+                            <thead>
+                                <tr>
+                                    <th style="text-align: left;">Item</th>
+                                    <th style="text-align: right;">Valor</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${itemsHtml}
+                            </tbody>
+                        </table>
+                        <hr style="border: none; border-top: 1px dashed #000; margin: 5px 0;">
+                        <div style="display: flex; justify-content: space-between;"><span>Subtotal:</span> <span>${formatCurrency(subtotal)}</span></div>
+                        <div style="display: flex; justify-content: space-between;"><span>Taxa de Serviço (10%):</span> <span>${formatCurrency(serviceFee)}</span></div>
+                        <div style="display: flex; justify-content: space-between; font-weight: bold; font-size: 1.1em; margin-top: 5px;"><span>TOTAL:</span> <span>${formatCurrency(finalTotal)}</span></div>
+                    </div>
+                `;
+            };
+
+            const printOrder = (orderId) => {
+                const order = allOrders.find(o => o.id === orderId);
+                if (!order) return;
+
+                const printContent = getOrderContentForPrint(order);
+                const printWindow = window.open('', '_blank');
+                printWindow.document.write(`
+                    <html>
+                        <head>
+                            <title>Imprimir Comanda</title>
+                            <style>
+                                @media print {
+                                    @page { size: 58mm; margin: 0; }
+                                    body { margin: 0; }
+                                }
+                            </style>
+                        </head>
+                        <body>${printContent}</body>
+                    </html>
+                `);
+                printWindow.document.close();
+                printWindow.focus();
+                setTimeout(() => { 
+                    printWindow.print();
+                    printWindow.close();
+                }, 250);
+            };
+
+            const downloadOrderAsPDF = (orderId) => {
+                const order = allOrders.find(o => o.id === orderId);
+                if (!order) return;
+
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF({
+                    orientation: 'portrait',
+                    unit: 'mm',
+                    format: [58, 297] 
+                });
+                
+                const subtotal = order.items.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+                const serviceFee = order.status === 'closed' ? order.total - subtotal : subtotal * 0.10;
+                const finalTotal = order.status === 'closed' ? order.total : subtotal + serviceFee;
+                
+                let y = 10;
+                const margin = 5;
+                const maxWidth = 58 - (margin * 2);
+
+                doc.setFontSize(12);
+                doc.text("Restaurante do Ceguinho", doc.internal.pageSize.getWidth() / 2, y, { align: 'center' });
+                y += 7;
+
+                doc.setFontSize(8);
+                doc.text("Nota de Consumo", doc.internal.pageSize.getWidth() / 2, y, { align: 'center' });
+                y += 5;
+                
+                doc.setLineDashPattern([0.5, 0.5], 0);
+                doc.line(margin, y, 53, y);
+                y += 5;
+
+                doc.text(`Apto: ${order.apartment}`, margin, y);
+                y += 5;
+                doc.text(`Cliente: ${order.guestName}`, margin, y);
+                y += 5;
+                doc.text(`Abertura: ${formatDateTime(order.openTime)}`, margin, y);
+                y += 5;
+                if (order.status === 'closed') {
+                    doc.text(`Fechamento: ${formatDateTime(order.closeTime)}`, margin, y);
+                    y += 5;
+                }
+                
+                doc.line(margin, y, 53, y);
+                y += 5;
+                
+                doc.text("Item", margin, y);
+                doc.text("Valor", 58 - margin, y, { align: 'right' });
+                y += 2;
+                doc.line(margin, y, 53, y);
+                y += 4;
+
+                order.items.forEach(item => {
+                    const itemText = `${item.quantity}x ${item.name}`;
+                    const itemPrice = formatCurrency(item.price * item.quantity);
+                    
+                    const splitText = doc.splitTextToSize(itemText, maxWidth - 15);
+                    doc.text(splitText, margin, y);
+                    doc.text(itemPrice, 58 - margin, y, { align: 'right' });
+                    y += (splitText.length * 4);
+                });
+                
+                y += 2;
+                doc.line(margin, y, 53, y);
+                y += 5;
+
+                doc.setFont("helvetica", "normal");
+                doc.text("Subtotal:", margin, y);
+                doc.text(formatCurrency(subtotal), 58 - margin, y, { align: 'right' });
+                y += 5;
+                doc.text("Taxa de Serviço (10%):", margin, y);
+                doc.text(formatCurrency(serviceFee), 58 - margin, y, { align: 'right' });
+                y += 5;
+
+                doc.setFont("helvetica", "bold");
+                doc.text("TOTAL:", margin, y);
+                doc.text(formatCurrency(finalTotal), 58 - margin, y, { align: 'right' });
+
+                const filename = `Comanda-Apto_${order.apartment}-${order.guestName.replace(/ /g, '_')}.pdf`;
+                doc.save(filename);
+            };
+
+            // --- FUNÇÕES DE GERENCIAMENTO DO CARDÁPIO ---
+            const renderMenuSettings = () => {
+                menuSettingsList.innerHTML = menuData.map(category => `
+                    <div class="mb-4">
+                        <h4 class="text-md font-bold text-slate-700 mb-2 p-2 bg-slate-200 rounded-md">${category.category}</h4>
+                        <div class="space-y-2">
+                            ${category.items.map(item => `
+                                <div class="flex items-center justify-between p-2 border rounded-lg bg-slate-50">
+                                    <div>
+                                        <p class="font-semibold">${item.name}</p>
+                                        <p class="text-sm text-slate-600">${item.special === 'combinar' ? 'A Combinar' : formatCurrency(item.price)}</p>
+                                    </div>
+                                    <div class="flex gap-2">
+                                        <button class="edit-product-btn p-2 text-blue-600 hover:bg-blue-100 rounded-md" data-id="${item.id}"><i data-lucide="file-pen-line"></i></button>
+                                        <button class="delete-product-btn p-2 text-red-600 hover:bg-red-100 rounded-md" data-id="${item.id}"><i data-lucide="trash-2"></i></button>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `).join('');
+                lucide.createIcons();
+            };
+
+            const resetProductForm = () => {
+                productForm.reset();
+                productIdInput.value = '';
+                productCategoryInput.disabled = false;
+                formTitle.textContent = 'Adicionar Novo Produto';
+                saveProductBtn.textContent = 'Adicionar Produto';
+                saveProductBtn.classList.remove('bg-yellow-500', 'hover:bg-yellow-600');
+                saveProductBtn.classList.add('bg-green-500', 'hover:bg-green-600');
+                cancelEditBtn.classList.add('hidden');
+            };
+
+            const handleSaveProduct = (e) => {
+                e.preventDefault();
+                const name = productNameInput.value.trim().toUpperCase();
+                const price = parseFloat(productPriceInput.value);
+                let categoryName = productCategoryInput.value.trim();
+                const id = productIdInput.value;
+
+                if (!name || isNaN(price) || !categoryName) {
+                    showInfoModal('Erro', 'Por favor, preencha nome, preço e categoria do produto.', [{text: 'OK', class: 'bg-red-600'}]);
+                    return;
+                }
+                
+                categoryName = categoryName.charAt(0).toUpperCase() + categoryName.slice(1).toLowerCase();
+
+                if (id) { // Editando
+                    let productFound = false;
+                    for (const category of menuData) {
+                        const productIndex = category.items.findIndex(p => p.id == id);
+                        if (productIndex > -1) {
+                            category.items[productIndex].name = name;
+                            category.items[productIndex].price = price;
+                            productFound = true;
+                            break;
+                        }
+                    }
+                } else { // Adicionando
+                    let category = menuData.find(c => c.category.toUpperCase() === categoryName.toUpperCase());
+                    if (!category) {
+                        category = { category: categoryName, items: [] };
+                        menuData.push(category);
+                    }
+                    
+                    const allItems = menuData.flatMap(c => c.items);
+                    const newId = allItems.length > 0 ? Math.max(0, ...allItems.map(p => p.id)) + 1 : 1;
+                    category.items.push({ id: newId, name, price });
+                }
+                
+                saveMenuToLocalStorage();
+                renderMenu();
+                renderMenuSettings();
+                resetProductForm();
+            };
+
+            const handleEditProduct = (productId) => {
+                let product;
+                let categoryName;
+                for (const category of menuData) {
+                    const foundItem = category.items.find(p => p.id == productId);
+                    if (foundItem) {
+                        product = foundItem;
+                        categoryName = category.category;
+                        break;
+                    }
+                }
+
+                if (product) {
+                    productIdInput.value = product.id;
+                    productNameInput.value = product.name;
+                    productPriceInput.value = product.price.toFixed(2);
+                    productCategoryInput.value = categoryName;
+                    productCategoryInput.disabled = true;
+                    
+                    formTitle.textContent = 'Editando Produto';
+                    saveProductBtn.textContent = 'Atualizar Produto';
+                    saveProductBtn.classList.remove('bg-green-500', 'hover:bg-green-600');
+                    saveProductBtn.classList.add('bg-yellow-500', 'hover:bg-yellow-600');
+                    cancelEditBtn.classList.remove('hidden');
+                    productNameInput.focus();
+                }
+            };
+
+            const handleDeleteProduct = (productId) => {
+                let product;
+                let categoryOfProduct;
+                for (const category of menuData) {
+                    const foundItem = category.items.find(p => p.id == productId);
+                    if (foundItem) {
+                        product = foundItem;
+                        categoryOfProduct = category;
+                        break;
+                    }
+                }
+
+                if (product) {
+                    showInfoModal(
+                        'Confirmar Exclusão',
+                        `Tem certeza que deseja excluir o produto "${product.name}"?`,
+                        [
+                            { text: 'Cancelar', class: 'bg-slate-500', action: hideModal },
+                            { text: 'Sim, Excluir', class: 'bg-red-600', action: () => {
+                                categoryOfProduct.items = categoryOfProduct.items.filter(p => p.id !== parseInt(productId));
+                                
+                                if (categoryOfProduct.items.length === 0) {
+                                    menuData = menuData.filter(c => c.category !== categoryOfProduct.category);
+                                }
+                                
+                                saveMenuToLocalStorage();
+                                renderMenu();
+                                renderMenuSettings();
+                                hideModal();
+                            }}
+                        ]
+                    );
+                }
+            };
+
+            // EVENT LISTENERS
+            Object.keys(navButtons).forEach(key => {
+                navButtons[key].addEventListener('click', () => switchView(key));
+            });
+            
+            startOrderBtn.addEventListener('click', handleStartOrder);
+            saveOrderBtn.addEventListener('click', handleSaveOrder);
+            cancelOrderBtn.addEventListener('click', handleCancelOrder);
+            
+            filterHistoryBtn.addEventListener('click', filterAndRenderHistory);
+            showTodayBtn.addEventListener('click', () => {
+                const todayStr = getTodayDateString();
+                startDateInput.value = todayStr;
+                endDateInput.value = todayStr;
+                searchAptInput.value = '';
+                filterAndRenderHistory();
+            });
+
+            menuItemsContainer.addEventListener('click', (e) => {
+                const btn = e.target.closest('.add-item-btn');
+                if (btn) {
+                    handleAddItem(btn.dataset.id);
+                }
+            });
+
+            currentOrderItemsContainer.addEventListener('click', (e) => {
+                const removeBtn = e.target.closest('.remove-item-btn');
+                if (removeBtn) {
+                    handleRemoveItem(removeBtn.dataset.index);
+                }
+                const editBtn = e.target.closest('.edit-price-btn');
+                if (editBtn) {
+                    handleEditPrice(editBtn.dataset.index);
+                }
+            });
+            
+            openOrdersList.addEventListener('click', (e) => {
+                const billBtn = e.target.closest('.generate-bill-btn');
+                if (billBtn) {
+                    showModalWithOrder(billBtn.dataset.id, true);
+                }
+                const addBtn = e.target.closest('.add-product-btn');
+                if (addBtn) {
+                    handleEditOrder(addBtn.dataset.id);
+                }
+            });
+            
+            historyList.addEventListener('click', (e) => {
+                const viewBtn = e.target.closest('.view-details-btn');
+                if (viewBtn) {
+                    showModalWithOrder(viewBtn.dataset.id, false);
+                }
+                const reopenBtn = e.target.closest('.reopen-order-btn');
+                if (reopenBtn) {
+                    confirmReopenOrder(reopenBtn.dataset.id);
+                }
+            });
+
+            modalContainer.addEventListener('click', (e) => {
+                if (e.target === modalContainer) {
+                    hideModal();
+                }
+            });
+
+            // Event Listeners para a tela de Configurações
+            productForm.addEventListener('submit', handleSaveProduct);
+            cancelEditBtn.addEventListener('click', resetProductForm);
+            menuSettingsList.addEventListener('click', (e) => {
+                const editBtn = e.target.closest('.edit-product-btn');
+                if (editBtn) {
+                    handleEditProduct(editBtn.dataset.id);
+                }
+                const deleteBtn = e.target.closest('.delete-product-btn');
+                if (deleteBtn) {
+                    handleDeleteProduct(deleteBtn.dataset.id);
+                }
+            });
+
+            // INICIALIZAÇÃO
+            renderMenu();
+            renderAllViews();
+            renderMenuSettings();
+            switchView('newOrder');
+        });
+    </script>
+</body>
+</html>
